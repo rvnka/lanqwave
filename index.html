@@ -101,9 +101,6 @@
     gap: .6rem;
     flex-wrap: wrap;
   }
-  #installBtn {
-    flex-shrink: 0;
-  }
   .brand-mark {
     width: 46px;
     height: 46px;
@@ -488,6 +485,17 @@
     color: var(--muted);
   }
   .profile-desc { margin-top: .1rem; }
+  .audio-lock-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: .5rem;
+  }
+  .audio-controls-wrap.is-locked {
+    opacity: .48;
+    pointer-events: none;
+    user-select: none;
+  }
   label.field {
     display: block;
     font-size: .84rem;
@@ -572,6 +580,61 @@
     padding: .14rem .5rem;
   }
   .custom-param input[type="range"].m3-slider { height: 32px; }
+  .val-wrap {
+    display: inline-flex;
+    align-items: center;
+    gap: .3rem;
+    flex-shrink: 0;
+  }
+  .val-edit-btn {
+    width: 26px;
+    height: 26px;
+    padding: 0;
+    display: inline-grid;
+    place-items: center;
+    border: none;
+    border-radius: var(--r-pill);
+    background: var(--surface-high);
+    color: var(--muted);
+    cursor: pointer;
+    flex-shrink: 0;
+    transition: background .15s var(--ease), color .15s var(--ease), transform .15s var(--spring);
+  }
+  .val-edit-btn:hover { background: var(--surface-highest); color: var(--text); }
+  .val-edit-btn:active { transform: scale(.92); }
+  .val-edit-btn svg.ico { width: 13px; height: 13px; }
+  .custom-param .val-edit-btn { background: var(--bg); }
+  .custom-param .val-edit-btn:hover { background: var(--surface-highest); }
+  .val-dlg-row {
+    display: flex;
+    align-items: center;
+    gap: .5rem;
+    margin-top: 1rem;
+  }
+  .val-dlg-row input.input {
+    margin-top: 0;
+    min-height: 44px;
+    padding: .45rem .7rem;
+    font-size: 1rem;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    text-align: center;
+    flex: 1;
+    min-width: 5rem;
+  }
+  .val-dlg-row .btn.icon-only {
+    width: 44px;
+    min-height: 44px;
+    font-size: 1.15rem;
+    font-weight: 700;
+  }
+  .val-dlg-unit {
+    font-size: .88rem;
+    font-weight: 600;
+    color: var(--muted);
+    min-width: 2.4rem;
+    text-align: left;
+  }
   .custom-switch {
     min-height: 40px;
     padding: .1rem 0;
@@ -1067,6 +1130,7 @@
     #host.host-grid[data-layout="stream"] #hostMainCard { grid-column: 1; }
     #host.host-grid[data-layout="stream"] #hostVolCard { grid-column: 2; }
 
+    #host.host-grid[data-layout="stream"] #hostMainCard { grid-column: 1 / -1; }
     #host.host-grid[data-layout="connected"] { grid-template-rows: max-content 1fr; }
     #host.host-grid[data-layout="connected"] #hostMainCard { grid-column: 1; grid-row: 1; }
     #host.host-grid[data-layout="connected"] #hostVolCard {
@@ -1199,10 +1263,6 @@
           <h1>Lanqwave</h1>
           <p class="tagline">Local Wi-Fi wireless speaker &middot; zero relay server</p>
         </div>
-        <button type="button" class="btn tonal sm" id="installBtn" hidden>
-          <svg class="ico ico-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
-          <span class="lbl">Install</span>
-        </button>
       </header>
 
       <!-- Compact role tab switcher -->
@@ -1353,9 +1413,9 @@
         <div class="vol-head">
           <label class="vol-label" for="hostVolume">
             <svg class="ico ico-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M11 5 6 9H2v6h4l5 4V5z"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg>
-            <span id="hostVolumeTitle">Client volume</span>
+            <span id="hostVolumeTitle">Master volume</span>
           </label>
-          <span class="vol-value" id="hostVolumeLabel" title="Double-click to reset to 100%">100%</span>
+          <span class="val-wrap"><span class="vol-value" id="hostVolumeLabel" title="Double-click to reset to 100%">100%</span><button type="button" class="val-edit-btn" id="hostVolumeEdit" title="Edit volume" aria-label="Edit volume"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg></button></span>
         </div>
         <input type="range" class="m3-slider" id="hostVolume" min="0" max="1" step="0.01" value="1">
       </div>
@@ -1448,7 +1508,7 @@
                 <svg class="ico ico-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M11 5 6 9H2v6h4l5 4V5z"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg>
                 <span>Volume</span>
               </label>
-              <span class="vol-value" id="volumeLabel" title="Double-click to reset to 100%">100%</span>
+              <span class="val-wrap"><span class="vol-value" id="volumeLabel" title="Double-click to reset to 100%">100%</span><button type="button" class="val-edit-btn" id="volumeEdit" title="Edit volume" aria-label="Edit volume"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg></button></span>
             </div>
             <input type="range" class="m3-slider" id="volume" min="0" max="1" step="0.01" value="1">
           </div>
@@ -1486,7 +1546,11 @@
           <svg class="ico ico-sm chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
         </summary>
         <div class="acc-body">
-          <span class="field-label">Audio profile (applies live)</span>
+          <div class="audio-lock-head">
+            <span class="field-label">Audio profile (synced live)</span>
+            <span class="chip warn" id="audioLockBadge" hidden>Locked by Host</span>
+          </div>
+          <div id="audioControlsWrap" class="audio-controls-wrap">
           <div class="seg-group in-card" role="radiogroup" aria-label="Audio profile">
             <button type="button" class="seg-btn" data-profile="low" role="radio" aria-checked="false" title="Low latency">Low</button>
             <button type="button" class="seg-btn is-active" data-profile="balanced" role="radio" aria-checked="true" title="Balanced">Balanced</button>
@@ -1511,7 +1575,7 @@
             <div class="custom-param">
               <div class="vol-head">
                 <label class="vol-label" for="customBitrate">Max bitrate (Host)</label>
-                <span class="vol-value" id="customBitrateVal" title="Double-click to reset to 128 kbps">128 kbps</span>
+                <span class="val-wrap"><span class="vol-value" id="customBitrateVal" title="Double-click to reset to 128 kbps">128 kbps</span><button type="button" class="val-edit-btn" id="customBitrateEdit" title="Edit max bitrate" aria-label="Edit max bitrate"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg></button></span>
               </div>
               <input type="range" class="m3-slider" id="customBitrate" min="16" max="510" step="2" value="128">
             </div>
@@ -1519,7 +1583,7 @@
             <div class="custom-param">
               <div class="vol-head">
                 <label class="vol-label" for="customBuffer">Target buffer (Client)</label>
-                <span class="vol-value" id="customBufferVal" title="Double-click to reset to 60 ms">60 ms</span>
+                <span class="val-wrap"><span class="vol-value" id="customBufferVal" title="Double-click to reset to 60 ms">60 ms</span><button type="button" class="val-edit-btn" id="customBufferEdit" title="Edit target buffer" aria-label="Edit target buffer"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg></button></span>
               </div>
               <input type="range" class="m3-slider" id="customBuffer" min="0" max="500" step="5" value="60">
             </div>
@@ -1535,13 +1599,30 @@
             <div class="custom-param" id="customAdaptMaxWrap">
               <div class="vol-head">
                 <label class="vol-label" for="customAdaptMax">Max adaptive buffer (Client)</label>
-                <span class="vol-value" id="customAdaptMaxVal" title="Double-click to reset to 120 ms">120 ms</span>
+                <span class="val-wrap"><span class="vol-value" id="customAdaptMaxVal" title="Double-click to reset to 120 ms">120 ms</span><button type="button" class="val-edit-btn" id="customAdaptMaxEdit" title="Edit max adaptive buffer" aria-label="Edit max adaptive buffer"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg></button></span>
               </div>
               <input type="range" class="m3-slider" id="customAdaptMax" min="0" max="1000" step="5" value="120">
             </div>
           </div>
+          </div>
 
-          <label class="field" for="clientName">Client display name (sent to Host when paired)
+          <label class="switch-row mt" id="hostLockAudioWrap" for="hostLockAudio" hidden>
+            <span class="switch-text">
+              <strong>Lock audio settings</strong>
+              <span>Prevent clients from changing audio profile (volume stays editable)</span>
+            </span>
+            <input type="checkbox" class="m3-switch" id="hostLockAudio">
+          </label>
+
+          <label class="switch-row mt" id="hostSyncLatencyWrap" for="hostSyncLatency" hidden>
+            <span class="switch-text">
+              <strong>Sync latency across clients</strong>
+              <span id="hostSyncLatencyDesc">Match network + jitter buffer delay between connected clients</span>
+            </span>
+            <input type="checkbox" class="m3-switch" id="hostSyncLatency">
+          </label>
+
+          <label class="field" id="clientNameWrap" for="clientName" hidden>Client display name (sent to Host when paired)
             <input id="clientName" class="input" maxlength="24" placeholder="e.g. Desk Speaker">
           </label>
           <label class="field" for="ip">Host Wi-Fi IPv4 (set on Host if connection fails)
@@ -1613,6 +1694,23 @@
     </div>
   </dialog>
 
+  <!-- Numeric value editor dialog for sliders -->
+  <dialog id="valueDialog" class="m3-dialog" aria-labelledby="valDlgTitle" aria-describedby="valDlgHint">
+    <h2 class="dlg-title" id="valDlgTitle">Edit value</h2>
+    <p class="dlg-msg" id="valDlgHint"></p>
+    <div class="val-dlg-row">
+      <button type="button" class="btn tonal icon-only" id="valDlgDec" aria-label="Decrease">-</button>
+      <input type="number" class="input" id="valDlgInput" inputmode="numeric" aria-label="Value">
+      <button type="button" class="btn tonal icon-only" id="valDlgInc" aria-label="Increase">+</button>
+      <span class="val-dlg-unit" id="valDlgUnit"></span>
+    </div>
+    <div class="dlg-actions">
+      <button type="button" class="btn tonal" id="valDlgReset">Reset</button>
+      <button type="button" class="btn tonal" id="valDlgCancel">Cancel</button>
+      <button type="button" class="btn primary" id="valDlgApply">Apply</button>
+    </div>
+  </dialog>
+
   <div id="toast" role="status" aria-live="polite"></div>
 
 <script>
@@ -1668,6 +1766,10 @@ function sanitizeCustomProfile(raw) {
   const adaptMaxMs = Math.round(clamp(src.adaptMaxMs, bufferMs, 1000, Math.max(bufferMs, DEFAULT_CUSTOM_PROFILE.adaptMaxMs)));
   const adaptive = typeof src.adaptive === 'boolean' ? src.adaptive : DEFAULT_CUSTOM_PROFILE.adaptive;
   return { short: 'Custom', label: 'Custom', bitrate, bufferMs, adaptMaxMs, adaptive };
+}
+
+function formatKbps(kbps) {
+  return kbps >= 1000 ? `${kbps} kbps (${(kbps / 1000).toFixed(1)} Mbps)` : `${kbps} kbps`;
 }
 
 function currentProfile() {
@@ -1875,7 +1977,7 @@ const Code = (() => {
   const LEGACY_ANSWER = 'ACA1.';
   const OPUS_DEFAULT_PT = 111;
   // Set ceiling to RFC 7587 max (510 kbps) so live setParameters() can scale freely up to 510 kbps
-  const OPUS_FMTP = 'minptime=10;useinbandfec=1;usedtx=0;stereo=1;sprop-stereo=1;maxaveragebitrate=510000';
+  const OPUS_FMTP = 'minptime=10;useinbandfec=0;usedtx=0;stereo=1;sprop-stereo=1;maxaveragebitrate=510000';
   const encoder = new TextEncoder();
   const decoder = new TextDecoder();
 
@@ -2204,8 +2306,8 @@ const Code = (() => {
       'a=rtcp-mux',
       `a=rtpmap:${pt} opus/48000/2`,
       `a=fmtp:${pt} ${OPUS_FMTP}`,
-      'a=ptime:20',
-      'a=maxptime:20'
+      'a=ptime:10',
+      'a=maxptime:10'
     );
     if (!isAnswer && ssrc !== null) {
       lines.push(`a=ssrc:${ssrc} cname:ac`, `a=ssrc:${ssrc} msid:ac ac`);
@@ -2358,7 +2460,7 @@ const Rtc = {
     if (!payload) return sdp;
     const desired = {
       minptime: '10',
-      useinbandfec: '1',
+      useinbandfec: '0',
       usedtx: '0',
       stereo: '1',
       'sprop-stereo': '1',
@@ -2386,11 +2488,11 @@ const Rtc = {
       out = out.replace(rtpmapRegex, `$1$2a=fmtp:${payload} ${extras}$2`);
     }
 
-    if (/^a=ptime:\d+\r?$/im.test(out)) out = out.replace(/^a=ptime:\d+/im, 'a=ptime:20');
-    else out = out.replace(new RegExp(`^(a=fmtp:${payload} [^\\r\\n]*)`, 'im'), `$1${eol}a=ptime:20`);
+    if (/^a=ptime:\d+\r?$/im.test(out)) out = out.replace(/^a=ptime:\d+/im, 'a=ptime:10');
+    else out = out.replace(new RegExp(`^(a=fmtp:${payload} [^\\r\\n]*)`, 'im'), `$1${eol}a=ptime:10`);
 
-    if (/^a=maxptime:\d+\r?$/im.test(out)) out = out.replace(/^a=maxptime:\d+/im, 'a=maxptime:20');
-    else out = out.replace(/^(a=ptime:20)/im, `$1${eol}a=maxptime:20`);
+    if (/^a=maxptime:\d+\r?$/im.test(out)) out = out.replace(/^a=maxptime:\d+/im, 'a=maxptime:10');
+    else out = out.replace(/^(a=ptime:10)/im, `$1${eol}a=maxptime:10`);
 
     return out;
   },
@@ -2418,12 +2520,12 @@ const Rtc = {
 
   applyBufferTarget(receiver, targetMs) {
     if (!receiver) return;
+    const ms = Math.min(4000, Math.max(0, targetMs));
     try {
-      if ('jitterBufferTarget' in receiver) {
-        receiver.jitterBufferTarget = Math.min(4000, Math.max(0, targetMs));
-      } else if ('playoutDelayHint' in receiver) {
-        receiver.playoutDelayHint = Math.min(10, Math.max(0, targetMs / 1000));
-      }
+      if ('jitterBufferTarget' in receiver) receiver.jitterBufferTarget = ms;
+    } catch {}
+    try {
+      if ('playoutDelayHint' in receiver) receiver.playoutDelayHint = Math.min(10, ms / 1000);
     } catch {}
   },
 
@@ -2458,6 +2560,8 @@ const Host = {
   stream: null,
   muted: false,
   volume: 1,
+  audioLocked: false,
+  syncLatency: false,
   startSeq: 0,
   nextLabel: 1,
   activeOfferId: null,
@@ -2478,6 +2582,57 @@ const Host = {
     if (client?.dc?.readyState === 'open') {
       try { client.dc.send(JSON.stringify(payload)); } catch {}
     }
+  },
+
+  broadcastControl(payload) {
+    for (const client of this.clients.values()) this.sendControl(client, payload);
+  },
+
+  buildProfilePayload() {
+    const { bitrate, bufferMs, adaptMaxMs, adaptive } = App.customProfile;
+    return { t: 'p', k: $('profile').value, c: { bitrate, bufferMs, adaptMaxMs, adaptive } };
+  },
+
+  broadcastProfile() {
+    this.broadcastControl(this.buildProfilePayload());
+  },
+
+  broadcastLock() {
+    this.broadcastControl({ t: 'l', l: this.audioLocked });
+  },
+
+  updateLatencySync(force = false) {
+    const desc = $('hostSyncLatencyDesc');
+    if (!this.syncLatency) {
+      if (force) this.broadcastControl({ t: 'sync', tMs: null });
+      if (desc) desc.textContent = 'Match network + jitter buffer delay between connected clients';
+      return;
+    }
+    const now = Date.now();
+    const baseTarget = currentProfile().bufferMs;
+    const active = [];
+    for (const c of this.clients.values()) {
+      if (c.dc?.readyState !== 'open') continue;
+      if (typeof c.delayAt === 'number' && now - c.delayAt < 8000) active.push(c);
+    }
+    if (active.length < 2) {
+      if (force) this.broadcastControl({ t: 'sync', tMs: null });
+      if (desc) desc.textContent = 'Waiting for 2+ active clients to measure delay...';
+      return;
+    }
+    // Target total delay = max(RTT/2 + max(baseTarget, actualBuf)) capped at 1000 ms
+    const targetTotal = Math.min(
+      1000,
+      Math.max(baseTarget, ...active.map(c => c.rttHalfMs + Math.max(baseTarget, c.reportedBufMs)))
+    );
+    for (const c of active) {
+      const desired = Math.round(clamp(targetTotal - c.rttHalfMs, baseTarget, 1000));
+      if (force || c.sentSyncMs === null || c.sentSyncMs === undefined || Math.abs(desired - c.sentSyncMs) >= 8) {
+        c.sentSyncMs = desired;
+        this.sendControl(c, { t: 'sync', tMs: desired });
+      }
+    }
+    if (desc) desc.textContent = `Aligning ${active.length} clients to ~${Math.round(targetTotal)} ms total delay`;
   },
 
   sendVolume(client, v, immediate = false) {
@@ -2525,7 +2680,6 @@ const Host = {
     client.vol = clamp01(v);
     this.syncClientUi(client);
     this.sendVolume(client, client.vol, immediate);
-    if (this.clients.size === 1) this.syncMasterUi(client.vol);
   },
 
   toggleClientMute(client) {
@@ -2549,14 +2703,13 @@ const Host = {
   },
 
   handleControlMessage(client, raw) {
-    if (typeof raw !== 'string' || raw.length > 160) return;
+    if (typeof raw !== 'string' || raw.length > 512) return;
     let msg;
     try { msg = JSON.parse(raw); } catch { return; }
     if (!msg) return;
     if (msg.t === 's') {
       if (typeof msg.v === 'number' && Number.isFinite(msg.v)) {
         client.vol = clamp01(msg.v);
-        if (this.clients.size === 1) this.syncMasterUi(client.vol);
       }
       if (typeof msg.m === 'boolean') client.muted = msg.m;
       this.syncClientUi(client);
@@ -2568,6 +2721,24 @@ const Host = {
           $('offerLabel').textContent = `Offer code \u00B7 ${client.name}`;
         }
         this.render();
+      }
+    } else if (msg.t === 'd') {
+      if (typeof msg.b === 'number' && Number.isFinite(msg.b) && typeof msg.r === 'number' && Number.isFinite(msg.r)) {
+        client.reportedBufMs = Math.max(0, Math.min(2000, msg.b));
+        client.rttHalfMs = Math.max(0, Math.min(1000, msg.r / 2));
+        client.delayAt = Date.now();
+        if (this.syncLatency) this.updateLatencySync(false);
+      }
+    } else if (msg.t === 'p') {
+      if (this.audioLocked) {
+        this.sendControl(client, { t: 'l', l: true });
+        this.sendControl(client, this.buildProfilePayload());
+        return;
+      }
+      App.applyRemoteProfile(msg.k, msg.c, 'Client');
+      // Fan out updated profile to all other connected clients
+      for (const other of this.clients.values()) {
+        if (other !== client) this.sendControl(other, this.buildProfilePayload());
       }
     }
   },
@@ -2738,6 +2909,8 @@ const Host = {
       UI.log(`${entry.name}: volume & metadata channel ready`, 'Host');
       this.sendControl(entry, { t: 'v', v: entry.vol });
       if (entry.muted) this.sendControl(entry, { t: 'm', m: true });
+      this.sendControl(entry, { t: 'l', l: this.audioLocked });
+      this.sendControl(entry, this.buildProfilePayload());
       this.render();
     };
     dc.onmessage = event => {
@@ -2897,6 +3070,7 @@ const Host = {
     }
     if (this.editingId === id) this.editingId = null;
     if (this.activeOfferId === id) this.showNextPendingOffer(id);
+    if (this.syncLatency) this.updateLatencySync(true);
     this.updateControls();
     this.render();
   },
@@ -2916,9 +3090,7 @@ const Host = {
   },
 
   render() {
-    const showPerClientVol = this.clients.size > 1;
     $('clientsCount').textContent = `${this.clients.size}`;
-    $('hostVolumeTitle').textContent = showPerClientVol ? 'Master volume (all clients)' : 'Client volume';
 
     $('clients').replaceChildren(...Array.from(this.clients, ([id, client]) => {
       const pending = client.peer.signalingState === 'have-local-offer';
@@ -3017,7 +3189,7 @@ const Host = {
       top.append(meta, actions);
       item.append(top);
 
-      if (dcOpen && showPerClientVol) {
+      if (dcOpen) {
         const volRow = document.createElement('div');
         volRow.className = 'client-vol';
         const slider = document.createElement('input');
@@ -3036,9 +3208,21 @@ const Host = {
         volText.title = 'Double-click to reset to 100%';
         volText.textContent = pct(client.vol);
         volText.ondblclick = () => this.setClientVolume(client, 1, true);
+        const editVolBtn = document.createElement('button');
+        editVolBtn.type = 'button';
+        editVolBtn.className = 'val-edit-btn';
+        editVolBtn.title = `Edit volume for ${client.name}`;
+        editVolBtn.setAttribute('aria-label', `Edit volume for ${client.name}`);
+        editVolBtn.append(makeSvg('edit', true));
+        editVolBtn.onclick = () => App.editValue({
+          title: `${client.name} volume`,
+          value: Math.round(client.vol * 100),
+          min: 0, max: 100, step: 1, defaultValue: 100, unit: '%',
+          onApply: val => this.setClientVolume(client, val / 100, true)
+        });
         client.ui.slider = slider;
         client.ui.volText = volText;
-        volRow.append(slider, volText);
+        volRow.append(slider, volText, editVolBtn);
         item.append(volRow);
       }
 
@@ -3078,7 +3262,7 @@ const Host = {
     $('hostMute').disabled = !streaming;
     $('hostCopy').hidden = active;
     $('hostPairCard').hidden = !hasPending;
-    $('hostVolCard').hidden = !active;
+    $('hostVolCard').hidden = !hasClients;
     $('clientsCard').hidden = !hasClients;
     App.syncSessionIndicators();
   },
@@ -3129,6 +3313,8 @@ const Client = {
   pendingVol: false,
   statsTimer: 0,
   prevStats: null,
+  audioLocked: false,
+  syncTargetMs: null,
   bufferTargetMs: AUDIO_PROFILES.balanced.bufferMs,
   adaptState: { bad: 0, clean: 0, idle: 0 },
 
@@ -3146,7 +3332,8 @@ const Client = {
     this.adaptState.bad = 0;
     this.adaptState.clean = 0;
     if (this.receiver) {
-      Rtc.applyBufferTarget(this.receiver, this.bufferTargetMs);
+      const effective = this.syncTargetMs !== null ? Math.max(this.bufferTargetMs, this.syncTargetMs) : this.bufferTargetMs;
+      Rtc.applyBufferTarget(this.receiver, effective);
       if (!silent) {
         const mode = profile.adaptive ? `adaptive up to ${profile.adaptMaxMs} ms` : 'fixed';
         UI.log(`Audio profile changed: ${profile.label} (${profile.bufferMs} ms buffer, ${mode}).`, 'Client');
@@ -3189,6 +3376,14 @@ const Client = {
     $('quality').replaceChildren(...chips);
   },
 
+  sendProfile() {
+    if (this.audioLocked || this.dc?.readyState !== 'open') return;
+    const { bitrate, bufferMs, adaptMaxMs, adaptive } = App.customProfile;
+    try {
+      this.dc.send(JSON.stringify({ t: 'p', k: $('profile').value, c: { bitrate, bufferMs, adaptMaxMs, adaptive } }));
+    } catch {}
+  },
+
   sendName() {
     if (this.dc?.readyState !== 'open') return;
     const name = sanitizeName($('clientName').value);
@@ -3226,7 +3421,7 @@ const Client = {
   },
 
   handleControlMessage(raw) {
-    if (typeof raw !== 'string' || raw.length > 128) return;
+    if (typeof raw !== 'string' || raw.length > 512) return;
     let msg;
     try { msg = JSON.parse(raw); } catch { return; }
     if (!msg) return;
@@ -3239,6 +3434,22 @@ const Client = {
     } else if (msg.t === 'm' && typeof msg.m === 'boolean') {
       audio.muted = msg.m;
       this.syncMuteBtn(msg.m);
+    } else if (msg.t === 'p') {
+      App.applyRemoteProfile(msg.k, msg.c, 'Host');
+    } else if (msg.t === 'sync') {
+      if (msg.tMs === null) {
+        this.syncTargetMs = null;
+        if (this.receiver) Rtc.applyBufferTarget(this.receiver, this.bufferTargetMs);
+      } else if (typeof msg.tMs === 'number' && Number.isFinite(msg.tMs)) {
+        this.syncTargetMs = Math.round(clamp(msg.tMs, 0, 1000, this.bufferTargetMs));
+        if (this.receiver) {
+          Rtc.applyBufferTarget(this.receiver, Math.max(this.bufferTargetMs, this.syncTargetMs));
+        }
+      }
+    } else if (msg.t === 'l' && typeof msg.l === 'boolean') {
+      this.audioLocked = msg.l;
+      App.syncAudioLockUi();
+      UI.toast(msg.l ? 'Audio settings locked by Host.' : 'Audio settings unlocked by Host.', msg.l ? 'warn' : 'ok');
     }
   },
 
@@ -3299,6 +3510,7 @@ const Client = {
       const state = peer.connectionState;
       UI.log(`connection: ${state}`, 'Client');
       if (state === 'connected') {
+        if (this.receiver) Rtc.applyBufferTarget(this.receiver, this.bufferTargetMs);
         $('answerBox').hidden = true;
         $('pairSummaryMeta').textContent = 'Connected';
         if (!DESKTOP_MQ.matches) $('clientPairDetails').open = false;
@@ -3429,7 +3641,7 @@ const Client = {
       const bufferMs = dEmitted > 0 ? Math.round((dDelay / dEmitted) * 1000) : null;
 
       const profile = currentProfile();
-      if (!profile.adaptive) {
+      if (!profile.adaptive || this.syncTargetMs !== null) {
         this.adaptState.bad = 0;
         this.adaptState.clean = 0;
       } else if (loss > 0.02 || jitter > 0.025) {
@@ -3458,7 +3670,11 @@ const Client = {
       const grade = loss > 0.05 ? ['Poor', 'err'] : loss > 0.01 || jitter > 0.03 ? ['Fair', 'warn'] : ['Good', 'ok'];
       const chips = [makeChip(grade[0], grade[1])];
       if (kbps !== null && kbps > 0) chips.push(makeChip(`${kbps} kbps`));
+      if (this.dc?.readyState === 'open' && bufferMs !== null) {
+        try { this.dc.send(JSON.stringify({ t: 'd', b: bufferMs, r: rttMs ?? 0 })); } catch {}
+      }
       if (bufferMs !== null) chips.push(makeChip(`Buf ${bufferMs} ms`));
+      if (this.syncTargetMs !== null) chips.push(makeChip(`Sync ${this.syncTargetMs} ms`, 'work'));
       if (rttMs !== null) chips.push(makeChip(`RTT ${rttMs} ms`));
       chips.push(makeChip(`Loss ${(loss * 100).toFixed(1)}%`));
       this.setQualityChips(chips);
@@ -3517,6 +3733,9 @@ const Client = {
     this.receiver = null;
     this.dc?.close();
     this.dc = null;
+    this.audioLocked = false;
+    this.syncTargetMs = null;
+    App.syncAudioLockUi();
     this.pc?.close();
     this.pc = null;
     const audio = $('audio');
@@ -3575,9 +3794,10 @@ const App = {
     const bufSlider = $('customBuffer');
     const maxSlider = $('customAdaptMax');
 
-    brSlider.value = String(Math.round(c.bitrate / 1000));
+    const brKbps = Math.round(c.bitrate / 1000);
+    brSlider.value = String(brKbps);
     setRangeProgress(brSlider);
-    $('customBitrateVal').textContent = `${Math.round(c.bitrate / 1000)} kbps`;
+    $('customBitrateVal').textContent = formatKbps(brKbps);
 
     bufSlider.value = String(c.bufferMs);
     setRangeProgress(bufSlider);
@@ -3589,9 +3809,39 @@ const App = {
     maxSlider.value = String(c.adaptMaxMs);
     setRangeProgress(maxSlider);
     $('customAdaptMaxVal').textContent = `${c.adaptMaxMs} ms`;
+
+  },
+
+  applyRemoteProfile(key, customRaw, sourceLabel = 'Host') {
+    if (customRaw && typeof customRaw === 'object') {
+      this.customProfile = sanitizeCustomProfile(customRaw);
+      this.saveCustomProfile();
+      this.syncCustomInputs();
+    }
+    const valid = key === 'custom' || key in AUDIO_PROFILES ? key : 'balanced';
+    this.syncProfileUi(valid);
+    Store.set('profile', valid);
+    Host.applyProfile(true);
+    Client.applyProfile(true);
+    UI.log(`Audio profile synced from ${sourceLabel}: ${currentProfile().label}.`, sourceLabel);
+  },
+
+  syncAudioLockUi() {
+    const lockedForClient = this.role === 'client' && Client.audioLocked;
+    const wrap = $('audioControlsWrap');
+    if (wrap) wrap.classList.toggle('is-locked', lockedForClient);
+    const badge = $('audioLockBadge');
+    if (badge) badge.hidden = !lockedForClient;
+    const hostLockWrap = $('hostLockAudioWrap');
+    if (hostLockWrap) hostLockWrap.hidden = this.role !== 'host';
+    const hostSyncWrap = $('hostSyncLatencyWrap');
+    if (hostSyncWrap) hostSyncWrap.hidden = this.role !== 'host';
+    const clientNameWrap = $('clientNameWrap');
+    if (clientNameWrap) clientNameWrap.hidden = this.role !== 'client';
   },
 
   updateCustomProfile(patch, commit = false) {
+    if (this.role === 'client' && Client.audioLocked) return;
     this.customProfile = sanitizeCustomProfile({ ...this.customProfile, ...patch });
     this.syncCustomInputs();
     this.syncProfileDesc();
@@ -3604,11 +3854,15 @@ const App = {
       this.saveCustomProfile();
       Host.applyProfile(false);
       Client.applyProfile(false);
+      if (this.role === 'host') Host.broadcastProfile();
+      else if (this.role === 'client') Client.sendProfile();
     } else if (!this.customApplyTimer) {
       this.customApplyTimer = setTimeout(() => {
         this.customApplyTimer = 0;
         Host.applyProfile(true);
         Client.applyProfile(true);
+        if (this.role === 'host') Host.broadcastProfile();
+        else if (this.role === 'client') Client.sendProfile();
       }, 80);
     }
   },
@@ -3618,6 +3872,63 @@ const App = {
     const kbps = Math.round(p.bitrate / 1000);
     const modeNote = p.adaptive ? `adaptive up to ${p.adaptMaxMs} ms` : 'fixed buffer';
     $('profileDesc').textContent = `${p.label} \u00B7 ${kbps} kbps \u00B7 ~${p.bufferMs} ms (${modeNote})`;
+  },
+
+  editValue({ title, value, min, max, step = 1, defaultValue = value, unit = '', onApply }) {
+    const dlg = $('valueDialog');
+    if (typeof dlg?.showModal !== 'function') {
+      const raw = window.prompt(`${title} (${min}–${max} ${unit})`, String(value));
+      if (raw !== null && raw.trim() !== '') onApply(Math.round(clamp(raw, min, max, value)));
+      return;
+    }
+    const input = $('valDlgInput');
+    $('valDlgTitle').textContent = title;
+    $('valDlgHint').textContent = `Range: ${min} – ${max}${unit ? ' ' + unit : ''} (Shift + −/+ for larger step)`;
+    $('valDlgUnit').textContent = unit;
+    input.min = String(min);
+    input.max = String(max);
+    input.step = String(step);
+    input.value = String(value);
+
+    const finish = () => {
+      dlg.removeEventListener('cancel', onCancel);
+      dlg.removeEventListener('close', onClose);
+      $('valDlgDec').onclick = null;
+      $('valDlgInc').onclick = null;
+      $('valDlgReset').onclick = null;
+      $('valDlgCancel').onclick = null;
+      $('valDlgApply').onclick = null;
+      input.onkeydown = null;
+      if (dlg.open) dlg.close();
+    };
+    const apply = () => {
+      const next = Math.round(clamp(input.value, min, max, value));
+      finish();
+      onApply(next);
+    };
+    const nudge = (dir, big) => {
+      const cur = Number.isFinite(Number(input.value)) ? Number(input.value) : value;
+      const delta = step * (big ? 10 : 1) * dir;
+      input.value = String(Math.round(clamp(cur + delta, min, max, value)));
+    };
+    const onCancel = e => { e.preventDefault(); finish(); };
+    const onClose = () => finish();
+
+    $('valDlgDec').onclick = e => nudge(-1, e.shiftKey);
+    $('valDlgInc').onclick = e => nudge(1, e.shiftKey);
+    $('valDlgReset').onclick = () => { input.value = String(defaultValue); };
+    $('valDlgCancel').onclick = () => finish();
+    $('valDlgApply').onclick = apply;
+    input.onkeydown = e => {
+      if (e.key === 'Enter') { e.preventDefault(); apply(); }
+      if (e.key === 'Escape') { e.preventDefault(); finish(); }
+    };
+    dlg.addEventListener('cancel', onCancel);
+    dlg.addEventListener('close', onClose);
+
+    dlg.showModal();
+    input.focus();
+    input.select();
   },
 
   confirm({ title, message, confirmText = 'Confirm', cancelText = 'Cancel', danger = false, checkboxLabel = '' }) {
@@ -3708,6 +4019,7 @@ const App = {
 
     UI.syncRoleStatus();
     this.syncSessionIndicators();
+    this.syncAudioLockUi();
 
     if (!silentToast && prevRole && prevActive) {
       const fromName = prevRole === 'host' ? 'Host' : 'Client';
@@ -3873,6 +4185,26 @@ const App = {
     this.syncDesktopAccordions();
     DESKTOP_MQ.addEventListener?.('change', () => this.syncDesktopAccordions());
 
+    // Host audio lock toggle (persisted)
+    Host.audioLocked = Store.get('audioLocked') === '1';
+    $('hostLockAudio').checked = Host.audioLocked;
+    $('hostLockAudio').onchange = e => {
+      Host.audioLocked = e.target.checked;
+      Store.set('audioLocked', Host.audioLocked ? '1' : '0');
+      Host.broadcastLock();
+      UI.toast(Host.audioLocked ? 'Audio settings locked for clients.' : 'Audio settings unlocked for clients.', Host.audioLocked ? 'warn' : 'ok');
+    };
+
+    // Host latency alignment toggle (persisted)
+    Host.syncLatency = Store.get('syncLatency') === '1';
+    $('hostSyncLatency').checked = Host.syncLatency;
+    $('hostSyncLatency').onchange = e => {
+      Host.syncLatency = e.target.checked;
+      Store.set('syncLatency', Host.syncLatency ? '1' : '0');
+      Host.updateLatencySync(true);
+      UI.toast(Host.syncLatency ? 'Latency alignment enabled.' : 'Latency alignment disabled.', Host.syncLatency ? 'ok' : 'warn');
+    };
+
     // Tab switch prevention setting
     const savedConfirm = Store.get('confirmSwitch');
     this.confirmSwitch = savedConfirm !== '0';
@@ -3992,11 +4324,17 @@ const App = {
     this.syncProfileUi(Store.get('profile') || 'balanced');
     document.querySelectorAll('[data-profile]').forEach(btn => {
       btn.onclick = () => {
+        if (this.role === 'client' && Client.audioLocked) {
+          UI.toast('Audio settings are locked by Host.', 'warn');
+          return;
+        }
         const key = btn.dataset.profile;
         this.syncProfileUi(key);
         Store.set('profile', key);
         Host.applyProfile();
         Client.applyProfile();
+        if (this.role === 'host') Host.broadcastProfile();
+        else if (this.role === 'client') Client.sendProfile();
         UI.toast(`Profile set to ${currentProfile().label}.`, 'ok');
       };
     });
@@ -4007,6 +4345,57 @@ const App = {
       this.updateCustomProfile({ bitrate: DEFAULT_CUSTOM_PROFILE.bitrate }, true);
       UI.toast('Custom bitrate reset to 128 kbps.');
     };
+    $('customBitrateEdit').onclick = () => this.editValue({
+      title: 'Edit max bitrate',
+      value: Math.round(this.customProfile.bitrate / 1000),
+      min: 16, max: 510, step: 2, defaultValue: 128, unit: 'kbps',
+      onApply: val => {
+        this.updateCustomProfile({ bitrate: val * 1000 }, true);
+        UI.toast(`Max bitrate set to ${formatKbps(val)}.`, 'ok');
+      }
+    });
+    $('customBufferEdit').onclick = () => this.editValue({
+      title: 'Edit target buffer',
+      value: this.customProfile.bufferMs,
+      min: 0, max: 500, step: 5, defaultValue: 60, unit: 'ms',
+      onApply: val => {
+        this.updateCustomProfile({ bufferMs: val }, true);
+        UI.toast(`Target buffer set to ${val} ms.`, 'ok');
+      }
+    });
+    $('customAdaptMaxEdit').onclick = () => this.editValue({
+      title: 'Edit max adaptive buffer',
+      value: this.customProfile.adaptMaxMs,
+      min: this.customProfile.bufferMs, max: 1000, step: 5,
+      defaultValue: Math.max(this.customProfile.bufferMs, 120), unit: 'ms',
+      onApply: val => {
+        this.updateCustomProfile({ adaptMaxMs: val }, true);
+        UI.toast(`Max adaptive buffer set to ${val} ms.`, 'ok');
+      }
+    });
+    $('hostVolumeEdit').onclick = () => this.editValue({
+      title: 'Edit master volume',
+      value: Math.round(Host.volume * 100),
+      min: 0, max: 100, step: 1, defaultValue: 100, unit: '%',
+      onApply: val => {
+        Host.setMasterVolume(val / 100, true);
+        Store.set('hostVolume', String(Host.volume));
+        UI.toast(`Host volume set to ${val}%.`, 'ok');
+      }
+    });
+    $('volumeEdit').onclick = () => this.editValue({
+      title: 'Edit volume',
+      value: Math.round($('audio').volume * 100),
+      min: 0, max: 100, step: 1, defaultValue: 100, unit: '%',
+      onApply: val => {
+        const v = clamp01(val / 100);
+        $('audio').volume = v;
+        Client.syncVolumeUi(v);
+        Store.set('clientVolume', String(v));
+        Client.sendState(true);
+        UI.toast(`Volume set to ${val}%.`, 'ok');
+      }
+    });
 
     $('customBuffer').oninput = e => this.updateCustomProfile({ bufferMs: Number(e.target.value) }, false);
     $('customBuffer').onchange = e => this.updateCustomProfile({ bufferMs: Number(e.target.value) }, true);
@@ -4183,47 +4572,6 @@ const PWA = {
   init() {
     this.updateManifest();
     this.registerServiceWorker();
-    const btn = $('installBtn');
-    if (!btn || this.isStandalone()) return;
-
-    // Show manual guide button on iOS Safari (no beforeinstallprompt support)
-    if (this.isIos()) {
-      btn.hidden = false;
-    }
-
-    window.addEventListener('beforeinstallprompt', event => {
-      event.preventDefault();
-      this.deferredPrompt = event;
-      btn.hidden = false;
-    });
-
-    window.addEventListener('appinstalled', () => {
-      this.deferredPrompt = null;
-      btn.hidden = true;
-      UI.toast('Lanqwave installed as an app.', 'ok');
-    });
-
-    btn.onclick = async () => {
-      if (this.deferredPrompt) {
-        const promptEvent = this.deferredPrompt;
-        this.deferredPrompt = null;
-        try {
-          await promptEvent.prompt();
-          const choice = await promptEvent.userChoice;
-          if (choice?.outcome === 'accepted') {
-            btn.hidden = true;
-          }
-        } catch (error) {
-          UI.toast('Install prompt canceled.', 'warn');
-        }
-        return;
-      }
-      if (this.isIos()) {
-        UI.toast('Tap Share (□↑) then "Add to Home Screen" to install.', 'ok');
-      } else {
-        UI.toast('Open browser menu (⋮) and choose "Install app" or "Add to Home screen".', 'ok');
-      }
-    };
   }
 };
 
