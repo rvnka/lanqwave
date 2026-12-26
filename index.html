@@ -3472,8 +3472,6 @@ const Client = {
     } else if (msg.t === 'sync') {
       if (msg.tMs === null) {
         this.syncTargetMs = null;
-    this.masterGain = 1;
-    this.applyOutputVolume();
         if (this.receiver) Rtc.applyBufferTarget(this.receiver, this.bufferTargetMs);
       } else if (typeof msg.tMs === 'number' && Number.isFinite(msg.tMs)) {
         this.syncTargetMs = Math.round(clamp(msg.tMs, 0, 1000, this.bufferTargetMs));
@@ -3536,6 +3534,7 @@ const Client = {
       this.bufferTargetMs = currentProfile().bufferMs;
       Rtc.applyBufferTarget(this.receiver, this.bufferTargetMs);
       $('audio').srcObject = new MediaStream([event.track]);
+      this.applyOutputVolume();
       this.syncPlayBtn(false);
       this.tryAutoPlay(peer);
     };
@@ -3770,6 +3769,8 @@ const Client = {
     this.dc = null;
     this.audioLocked = false;
     this.syncTargetMs = null;
+    this.masterGain = 1;
+    this.applyOutputVolume();
     App.syncAudioLockUi();
     this.pc?.close();
     this.pc = null;
