@@ -861,6 +861,21 @@
     padding-top: .15rem;
   }
   .client-vol input.m3-slider { flex: 1; height: 34px; }
+  .client-delay {
+    display: flex;
+    align-items: center;
+    gap: .5rem;
+    padding-top: .1rem;
+  }
+  .client-delay input.m3-slider { flex: 1; height: 30px; }
+  .client-delay.is-off input.m3-slider { opacity: .38; }
+  .delay-toggle-btn {
+    min-height: 28px !important;
+    padding: .2rem .58rem !important;
+    font-size: .74rem !important;
+    border-radius: var(--r-pill);
+  }
+  .player-delay-wrap.is-off input.m3-slider { opacity: .38; }
   .client-vol-val {
     min-width: 2.6rem;
     text-align: right;
@@ -1511,6 +1526,19 @@
               <span class="val-wrap"><span class="vol-value" id="volumeLabel" title="Double-click to reset to 100%">100%</span><button type="button" class="val-edit-btn" id="volumeEdit" title="Edit volume" aria-label="Edit volume"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg></button></span>
             </div>
             <input type="range" class="m3-slider" id="volume" min="0" max="1" step="0.01" value="1">
+          </div>
+
+          <div class="divider"></div>
+
+          <div class="player-delay-wrap is-off" id="manualDelayWrap">
+            <div class="vol-head">
+              <span class="vol-label">
+                <span>Manual delay</span>
+                <button type="button" class="btn xs tonal delay-toggle-btn" id="manualDelayToggle" aria-pressed="false">OFF</button>
+              </span>
+              <span class="val-wrap"><span class="vol-value" id="manualDelayVal" title="Double-click to reset to 0 ms">0 ms</span><button type="button" class="val-edit-btn" id="manualDelayEdit" title="Edit manual delay" aria-label="Edit manual delay"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg></button></span>
+            </div>
+            <input type="range" class="m3-slider" id="manualDelaySlider" min="0" max="500" step="5" value="0" disabled>
           </div>
         </div>
 
@@ -2606,35 +2634,75 @@ const Host = {
   updateLatencySync(force = false) {
     const desc = $('hostSyncLatencyDesc');
     if (!this.syncLatency) {
-      if (force) this.broadcastControl({ t: 'sync', tMs: null });
-      if (desc) desc.textContent = 'Match network + jitter buffer delay between connected clients';
+      for (const c of this.clients.values()) c.sentSyncMs = null;
+      if (force) this.broadcastControl({ t: 'sync', dMs: null, tTotal: null });
+      if (desc) desc.textContent = 'Match total delay (buf + proc + min-RTT/2) with sample-accurate DelayNode';
       return;
     }
     const now = Date.now();
-    const baseTarget = currentProfile().bufferMs;
     const active = [];
     for (const c of this.clients.values()) {
       if (c.dc?.readyState !== 'open') continue;
-      if (typeof c.delayAt === 'number' && now - c.delayAt < 8000) active.push(c);
-    }
-    if (active.length < 2) {
-      if (force) this.broadcastControl({ t: 'sync', tMs: null });
-      if (desc) desc.textContent = 'Waiting for 2+ active clients to measure delay...';
-      return;
-    }
-    // Target total delay = max(RTT/2 + max(baseTarget, actualBuf)) capped at 1000 ms
-    const targetTotal = Math.min(
-      1000,
-      Math.max(baseTarget, ...active.map(c => c.rttHalfMs + Math.max(baseTarget, c.reportedBufMs)))
-    );
-    for (const c of active) {
-      const desired = Math.round(clamp(targetTotal - c.rttHalfMs, baseTarget, 1000));
-      if (force || c.sentSyncMs === null || c.sentSyncMs === undefined || Math.abs(desired - c.sentSyncMs) >= 8) {
-        c.sentSyncMs = desired;
-        this.sendControl(c, { t: 'sync', tMs: desired });
+      if (c.manualDelayOn) {
+        if (force || c.sentSyncMs !== null) {
+          c.sentSyncMs = null;
+          this.sendControl(c, { t: 'sync', dMs: null, tTotal: null });
+        }
+        continue;
+      }
+      if (typeof c.delayAt === 'number' && now - c.delayAt < 8000 && typeof c.baseDelayMs === 'number') {
+        active.push(c);
       }
     }
-    if (desc) desc.textContent = `Aligning ${active.length} clients to ~${Math.round(targetTotal)} ms total delay`;
+    if (active.length < 2) {
+      if (force) {
+        for (const c of active) {
+          c.sentSyncMs = null;
+          this.sendControl(c, { t: 'sync', dMs: null, tTotal: null });
+        }
+      }
+      if (desc) desc.textContent = 'Waiting for 2+ active auto-sync clients to measure delay...';
+      return;
+    }
+    // Align all auto clients to the slowest client's measured total delay via DelayNode
+    const targetTotal = Math.min(1000, Math.max(...active.map(c => c.baseDelayMs)));
+    for (const c of active) {
+      const extraMs = Math.round(clamp(targetTotal - c.baseDelayMs, 0, 1000));
+      if (force || c.sentSyncMs === null || c.sentSyncMs === undefined || Math.abs(extraMs - c.sentSyncMs) >= 3) {
+        c.sentSyncMs = extraMs;
+        this.sendControl(c, { t: 'sync', dMs: extraMs, tTotal: Math.round(targetTotal) });
+      }
+    }
+    if (desc) desc.textContent = `Aligning ${active.length} clients to ~${Math.round(targetTotal)} ms (DelayNode)`;
+  },
+
+  setClientManualDelay(client, on, ms, send = true) {
+    client.manualDelayOn = Boolean(on);
+    client.manualDelayMs = Math.round(clamp(ms, 0, 500, 0));
+    this.syncClientDelayUi(client);
+    if (send) {
+      this.sendControl(client, { t: 'md', on: client.manualDelayOn, ms: client.manualDelayMs });
+    }
+    if (this.syncLatency) this.updateLatencySync(true);
+  },
+
+  syncClientDelayUi(client) {
+    if (!client.ui) return;
+    if (client.ui.delayRow) client.ui.delayRow.classList.toggle('is-off', !client.manualDelayOn);
+    if (client.ui.delayToggle) {
+      client.ui.delayToggle.textContent = client.manualDelayOn ? 'ON' : 'OFF';
+      client.ui.delayToggle.classList.toggle('primary', client.manualDelayOn);
+      client.ui.delayToggle.classList.toggle('tonal', !client.manualDelayOn);
+      client.ui.delayToggle.setAttribute('aria-pressed', String(client.manualDelayOn));
+    }
+    if (client.ui.delaySlider) {
+      client.ui.delaySlider.disabled = !client.manualDelayOn;
+      client.ui.delaySlider.value = String(client.manualDelayMs);
+      setRangeProgress(client.ui.delaySlider);
+    }
+    if (client.ui.delayVal) {
+      client.ui.delayVal.textContent = `${client.manualDelayMs} ms`;
+    }
   },
 
   sendVolume(client, v, immediate = false) {
@@ -2744,10 +2812,18 @@ const Host = {
         }
         this.render();
       }
+    } else if (msg.t === 'clk' && typeof msg.t0 === 'number' && Number.isFinite(msg.t0)) {
+      this.sendControl(client, { t: 'clkr', t0: msg.t0 });
+    } else if (msg.t === 'md' && typeof msg.on === 'boolean') {
+      client.manualDelayOn = msg.on;
+      if (typeof msg.ms === 'number' && Number.isFinite(msg.ms)) {
+        client.manualDelayMs = Math.round(clamp(msg.ms, 0, 500, 0));
+      }
+      this.syncClientDelayUi(client);
+      if (this.syncLatency) this.updateLatencySync(true);
     } else if (msg.t === 'd') {
-      if (typeof msg.b === 'number' && Number.isFinite(msg.b) && typeof msg.r === 'number' && Number.isFinite(msg.r)) {
-        client.reportedBufMs = Math.max(0, Math.min(2000, msg.b));
-        client.rttHalfMs = Math.max(0, Math.min(1000, msg.r / 2));
+      if (typeof msg.e === 'number' && Number.isFinite(msg.e)) {
+        client.baseDelayMs = Math.max(0, Math.min(2000, msg.e));
         client.delayAt = Date.now();
         if (this.syncLatency) this.updateLatencySync(false);
       }
@@ -2920,7 +2996,7 @@ const Host = {
     const entry = {
       id, peer, sender: transceiver.sender, dc, name, manualName: false, offer: '', mdnsOnly: false,
       pt: 111, mid: '0', hasDc: true, dcMid: '1',
-      vol: 1, muted: false, volTimer: 0, pendingVol: null, ui: null
+      vol: 1, muted: false, manualDelayOn: false, manualDelayMs: 0, sentSyncMs: null, volTimer: 0, pendingVol: null, ui: null
     };
     this.clients.set(id, entry);
     this.updateControls();
@@ -3247,6 +3323,55 @@ const Host = {
         client.ui.volText = volText;
         volRow.append(slider, volText, editVolBtn);
         item.append(volRow);
+
+        const delayRow = document.createElement('div');
+        delayRow.className = `client-delay${client.manualDelayOn ? '' : ' is-off'}`;
+        const delayToggle = document.createElement('button');
+        delayToggle.type = 'button';
+        delayToggle.className = `btn xs delay-toggle-btn ${client.manualDelayOn ? 'primary' : 'tonal'}`;
+        delayToggle.textContent = client.manualDelayOn ? 'ON' : 'OFF';
+        delayToggle.title = `Manual delay for ${client.name}`;
+        delayToggle.setAttribute('aria-pressed', String(client.manualDelayOn));
+        delayToggle.onclick = () => this.setClientManualDelay(client, !client.manualDelayOn, client.manualDelayMs, true);
+
+        const delaySlider = document.createElement('input');
+        delaySlider.type = 'range';
+        delaySlider.className = 'm3-slider';
+        delaySlider.min = '0';
+        delaySlider.max = '500';
+        delaySlider.step = '5';
+        delaySlider.disabled = !client.manualDelayOn;
+        delaySlider.value = String(client.manualDelayMs);
+        delaySlider.setAttribute('aria-label', `Manual delay for ${client.name}`);
+        setRangeProgress(delaySlider);
+        delaySlider.oninput = e => this.setClientManualDelay(client, true, Number(e.target.value), false);
+        delaySlider.onchange = e => this.setClientManualDelay(client, true, Number(e.target.value), true);
+
+        const delayVal = document.createElement('span');
+        delayVal.className = 'client-vol-val';
+        delayVal.title = 'Double-click to reset to 0 ms';
+        delayVal.textContent = `${client.manualDelayMs} ms`;
+        delayVal.ondblclick = () => this.setClientManualDelay(client, client.manualDelayOn, 0, true);
+
+        const editDelayBtn = document.createElement('button');
+        editDelayBtn.type = 'button';
+        editDelayBtn.className = 'val-edit-btn';
+        editDelayBtn.title = `Edit delay for ${client.name}`;
+        editDelayBtn.setAttribute('aria-label', `Edit delay for ${client.name}`);
+        editDelayBtn.append(makeSvg('edit', true));
+        editDelayBtn.onclick = () => App.editValue({
+          title: `${client.name} delay`,
+          value: client.manualDelayMs,
+          min: 0, max: 500, step: 5, defaultValue: 0, unit: 'ms',
+          onApply: val => this.setClientManualDelay(client, true, val, true)
+        });
+
+        client.ui.delayRow = delayRow;
+        client.ui.delayToggle = delayToggle;
+        client.ui.delaySlider = delaySlider;
+        client.ui.delayVal = delayVal;
+        delayRow.append(delayToggle, delaySlider, delayVal, editDelayBtn);
+        item.append(delayRow);
       }
 
       return item;
@@ -3339,7 +3464,17 @@ const Client = {
   volume: 1,
   masterGain: 1,
   audioLocked: false,
-  syncTargetMs: null,
+  syncExtraMs: null,
+  syncTotalMs: null,
+  manualDelayOn: false,
+  manualDelayMs: 0,
+  rttSamples: [],
+  minRttMs: null,
+  audioCtx: null,
+  sourceNode: null,
+  delayNode: null,
+  gainNode: null,
+  muted: false,
   bufferTargetMs: AUDIO_PROFILES.balanced.bufferMs,
   adaptState: { bad: 0, clean: 0, idle: 0 },
 
@@ -3357,8 +3492,7 @@ const Client = {
     this.adaptState.bad = 0;
     this.adaptState.clean = 0;
     if (this.receiver) {
-      const effective = this.syncTargetMs !== null ? Math.max(this.bufferTargetMs, this.syncTargetMs) : this.bufferTargetMs;
-      Rtc.applyBufferTarget(this.receiver, effective);
+      Rtc.applyBufferTarget(this.receiver, this.bufferTargetMs);
       if (!silent) {
         const mode = profile.adaptive ? `adaptive up to ${profile.adaptMaxMs} ms` : 'fixed';
         UI.log(`Audio profile changed: ${profile.label} (${profile.bufferMs} ms buffer, ${mode}).`, 'Client');
@@ -3366,8 +3500,111 @@ const Client = {
     }
   },
 
+  effectiveDelayMs() {
+    if (this.manualDelayOn) return Math.round(clamp(this.manualDelayMs, 0, 500, 0));
+    if (this.syncExtraMs !== null) return Math.round(clamp(this.syncExtraMs, 0, 1000, 0));
+    return 0;
+  },
+
+  applyDelayMs() {
+    if (!this.delayNode || !this.audioCtx) return;
+    const sec = this.effectiveDelayMs() / 1000;
+    try {
+      this.delayNode.delayTime.setTargetAtTime(sec, this.audioCtx.currentTime, 0.025);
+    } catch {
+      this.delayNode.delayTime.value = sec;
+    }
+  },
+
   applyOutputVolume() {
-    $('audio').volume = clamp01(this.volume * this.masterGain);
+    const out = this.muted ? 0 : clamp01(this.volume * this.masterGain);
+    if (this.gainNode && this.audioCtx) {
+      try {
+        this.gainNode.gain.setTargetAtTime(out, this.audioCtx.currentTime, 0.015);
+      } catch {
+        this.gainNode.gain.value = out;
+      }
+    } else {
+      $('audio').volume = out;
+    }
+  },
+
+  teardownWebAudio() {
+    try { this.sourceNode?.disconnect(); } catch {}
+    try { this.delayNode?.disconnect(); } catch {}
+    try { this.gainNode?.disconnect(); } catch {}
+    this.sourceNode = null;
+    this.delayNode = null;
+    this.gainNode = null;
+    if (this.audioCtx) {
+      this.audioCtx.close().catch(() => {});
+      this.audioCtx = null;
+    }
+  },
+
+  setupWebAudio(stream) {
+    this.teardownWebAudio();
+    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+    if (!AudioCtx || !stream) return;
+    try {
+      const ctx = new AudioCtx({ latencyHint: 'interactive' });
+      const src = ctx.createMediaStreamSource(stream);
+      const delay = ctx.createDelay(1.5);
+      const gain = ctx.createGain();
+      src.connect(delay);
+      delay.connect(gain);
+      gain.connect(ctx.destination);
+      this.audioCtx = ctx;
+      this.sourceNode = src;
+      this.delayNode = delay;
+      this.gainNode = gain;
+      // Keep hidden <audio> muted solely as WebRTC keep-alive pump in Chromium
+      $('audio').muted = true;
+      this.applyDelayMs();
+      this.applyOutputVolume();
+      if (ctx.state === 'suspended') ctx.resume().catch(() => {});
+    } catch {
+      this.teardownWebAudio();
+      $('audio').muted = this.muted;
+      this.applyOutputVolume();
+    }
+  },
+
+  syncManualDelayUi() {
+    const wrap = $('manualDelayWrap');
+    const toggle = $('manualDelayToggle');
+    const slider = $('manualDelaySlider');
+    const val = $('manualDelayVal');
+    if (wrap) wrap.classList.toggle('is-off', !this.manualDelayOn);
+    if (toggle) {
+      toggle.textContent = this.manualDelayOn ? 'ON' : 'OFF';
+      toggle.classList.toggle('primary', this.manualDelayOn);
+      toggle.classList.toggle('tonal', !this.manualDelayOn);
+      toggle.setAttribute('aria-pressed', String(this.manualDelayOn));
+    }
+    if (slider) {
+      slider.disabled = !this.manualDelayOn;
+      slider.value = String(this.manualDelayMs);
+      setRangeProgress(slider);
+    }
+    if (val) val.textContent = `${this.manualDelayMs} ms`;
+  },
+
+  sendManualDelay() {
+    if (this.dc?.readyState !== 'open') return;
+    try { this.dc.send(JSON.stringify({ t: 'md', on: this.manualDelayOn, ms: this.manualDelayMs })); } catch {}
+  },
+
+  setManualDelay(on, ms, commit = false) {
+    this.manualDelayOn = Boolean(on);
+    this.manualDelayMs = Math.round(clamp(ms, 0, 500, 0));
+    this.syncManualDelayUi();
+    this.applyDelayMs();
+    if (commit) {
+      Store.set('clientManualDelayOn', this.manualDelayOn ? '1' : '0');
+      Store.set('clientManualDelayMs', String(this.manualDelayMs));
+      this.sendManualDelay();
+    }
   },
 
   syncVolumeUi(v) {
@@ -3425,7 +3662,7 @@ const Client = {
     const send = () => {
       if (this.dc?.readyState !== 'open') return;
       const audio = $('audio');
-      try { this.dc.send(JSON.stringify({ t: 's', v: this.volume, m: audio.muted })); } catch {}
+      try { this.dc.send(JSON.stringify({ t: 's', v: this.volume, m: this.muted })); } catch {}
     };
     if (immediate) {
       clearTimeout(this.volTimer);
@@ -3465,20 +3702,27 @@ const Client = {
       this.syncVolumeUi(v);
       Store.set('clientVolume', String(v));
     } else if (msg.t === 'm' && typeof msg.m === 'boolean') {
-      audio.muted = msg.m;
+      this.muted = msg.m;
+      this.applyOutputVolume();
       this.syncMuteBtn(msg.m);
+    } else if (msg.t === 'clkr' && typeof msg.t0 === 'number' && Number.isFinite(msg.t0)) {
+      const rtt = Math.max(0, performance.now() - msg.t0);
+      this.rttSamples.push(rtt);
+      if (this.rttSamples.length > 8) this.rttSamples.shift();
+      this.minRttMs = Math.min(...this.rttSamples);
+    } else if (msg.t === 'md' && typeof msg.on === 'boolean') {
+      this.setManualDelay(msg.on, typeof msg.ms === 'number' ? msg.ms : this.manualDelayMs, true);
     } else if (msg.t === 'p') {
       App.applyRemoteProfile(msg.k, msg.c, 'Host');
     } else if (msg.t === 'sync') {
-      if (msg.tMs === null) {
-        this.syncTargetMs = null;
-        if (this.receiver) Rtc.applyBufferTarget(this.receiver, this.bufferTargetMs);
-      } else if (typeof msg.tMs === 'number' && Number.isFinite(msg.tMs)) {
-        this.syncTargetMs = Math.round(clamp(msg.tMs, 0, 1000, this.bufferTargetMs));
-        if (this.receiver) {
-          Rtc.applyBufferTarget(this.receiver, Math.max(this.bufferTargetMs, this.syncTargetMs));
-        }
+      if (msg.dMs === null || msg.dMs === undefined) {
+        this.syncExtraMs = null;
+        this.syncTotalMs = null;
+      } else if (typeof msg.dMs === 'number' && Number.isFinite(msg.dMs)) {
+        this.syncExtraMs = Math.round(clamp(msg.dMs, 0, 1000, 0));
+        this.syncTotalMs = typeof msg.tTotal === 'number' ? Math.round(msg.tTotal) : null;
       }
+      this.applyDelayMs();
     } else if (msg.t === 'l' && typeof msg.l === 'boolean') {
       this.audioLocked = msg.l;
       App.syncAudioLockUi();
@@ -3517,6 +3761,7 @@ const Client = {
         UI.log('host remote volume control connected', 'Client');
         this.sendName();
         this.sendState(true);
+        this.sendManualDelay();
       };
       dc.onmessage = msg => {
         if (myEpoch !== this.epoch || this.dc !== dc) return;
@@ -3533,8 +3778,9 @@ const Client = {
       this.receiver = event.receiver;
       this.bufferTargetMs = currentProfile().bufferMs;
       Rtc.applyBufferTarget(this.receiver, this.bufferTargetMs);
-      $('audio').srcObject = new MediaStream([event.track]);
-      this.applyOutputVolume();
+      const mediaStream = new MediaStream([event.track]);
+      $('audio').srcObject = mediaStream;
+      this.setupWebAudio(mediaStream);
       this.syncPlayBtn(false);
       this.tryAutoPlay(peer);
     };
@@ -3639,9 +3885,10 @@ const Client = {
                     typeof audioReport.jitterBufferEmittedCount === 'number';
       const jbDelay = hasJb ? audioReport.jitterBufferDelay : 0;
       const jbEmitted = hasJb ? audioReport.jitterBufferEmittedCount : 0;
+      const procDelay = typeof audioReport.totalProcessingDelay === 'number' ? audioReport.totalProcessingDelay : 0;
 
       const prev = this.prevStats;
-      this.prevStats = { lost, recv, bytes, ts, jbDelay, jbEmitted, hasJb };
+      this.prevStats = { lost, recv, bytes, ts, jbDelay, jbEmitted, procDelay, hasJb };
       const dLost = prev ? Math.max(0, lost - prev.lost) : lost;
       const dRecv = prev ? Math.max(0, recv - prev.recv) : recv;
       const dBytes = prev ? Math.max(0, bytes - prev.bytes) : 0;
@@ -3675,7 +3922,7 @@ const Client = {
       const bufferMs = dEmitted > 0 ? Math.round((dDelay / dEmitted) * 1000) : null;
 
       const profile = currentProfile();
-      if (!profile.adaptive || this.syncTargetMs !== null) {
+      if (!profile.adaptive) {
         this.adaptState.bad = 0;
         this.adaptState.clean = 0;
       } else if (loss > 0.02 || jitter > 0.025) {
@@ -3704,11 +3951,19 @@ const Client = {
       const grade = loss > 0.05 ? ['Poor', 'err'] : loss > 0.01 || jitter > 0.03 ? ['Fair', 'warn'] : ['Good', 'ok'];
       const chips = [makeChip(grade[0], grade[1])];
       if (kbps !== null && kbps > 0) chips.push(makeChip(`${kbps} kbps`));
-      if (this.dc?.readyState === 'open' && bufferMs !== null) {
-        try { this.dc.send(JSON.stringify({ t: 'd', b: bufferMs, r: rttMs ?? 0 })); } catch {}
+      const dProc = (prev?.hasJb && hasJb) ? Math.max(0, procDelay - prev.procDelay) : 0;
+      const procMs = dEmitted > 0 ? Math.round((dProc / dEmitted) * 1000) : 0;
+      if (this.dc?.readyState === 'open') {
+        try { this.dc.send(JSON.stringify({ t: 'clk', t0: performance.now() })); } catch {}
+        if (bufferMs !== null) {
+          const oneWayMs = this.minRttMs !== null ? this.minRttMs / 2 : (rttMs !== null ? rttMs / 2 : 0);
+          const baseDelayMs = Math.round(bufferMs + procMs + oneWayMs);
+          try { this.dc.send(JSON.stringify({ t: 'd', e: baseDelayMs })); } catch {}
+        }
       }
       if (bufferMs !== null) chips.push(makeChip(`Buf ${bufferMs} ms`));
-      if (this.syncTargetMs !== null) chips.push(makeChip(`Sync ${this.syncTargetMs} ms`, 'work'));
+      if (this.manualDelayOn) chips.push(makeChip(`Delay +${this.manualDelayMs} ms`, 'warn'));
+      else if (this.syncExtraMs !== null) chips.push(makeChip(`Sync +${this.syncExtraMs} ms`, 'work'));
       if (rttMs !== null) chips.push(makeChip(`RTT ${rttMs} ms`));
       chips.push(makeChip(`Loss ${(loss * 100).toFixed(1)}%`));
       this.setQualityChips(chips);
@@ -3719,6 +3974,7 @@ const Client = {
     const audio = $('audio');
     if (!audio.srcObject) return;
     try {
+      if (this.audioCtx?.state === 'suspended') await this.audioCtx.resume().catch(() => {});
       await audio.play();
       this.syncPlayBtn(true);
       if (peer === this.pc && peer.connectionState === 'connected') {
@@ -3739,6 +3995,7 @@ const Client = {
       return;
     }
     try {
+      if (this.audioCtx?.state === 'suspended') await this.audioCtx.resume().catch(() => {});
       await audio.play();
       this.syncPlayBtn(true);
       if (this.pc?.connectionState === 'connected') UI.status('Connected and playing.', 'ok', 'client');
@@ -3749,11 +4006,11 @@ const Client = {
   },
 
   toggleMute() {
-    const audio = $('audio');
-    audio.muted = !audio.muted;
-    this.syncMuteBtn(audio.muted);
+    this.muted = !this.muted;
+    this.applyOutputVolume();
+    this.syncMuteBtn(this.muted);
     this.sendState(true);
-    UI.toast(audio.muted ? 'Client audio muted.' : 'Client audio unmuted.');
+    UI.toast(this.muted ? 'Client audio muted.' : 'Client audio unmuted.');
   },
 
   resetConnection() {
@@ -3768,8 +4025,12 @@ const Client = {
     this.dc?.close();
     this.dc = null;
     this.audioLocked = false;
-    this.syncTargetMs = null;
+    this.syncExtraMs = null;
+    this.syncTotalMs = null;
+    this.rttSamples = [];
+    this.minRttMs = null;
     this.masterGain = 1;
+    this.teardownWebAudio();
     this.applyOutputVolume();
     App.syncAudioLockUi();
     this.pc?.close();
@@ -4523,6 +4784,30 @@ const App = {
       Client.sendState(true);
       UI.toast('Client volume reset to 100%.');
     };
+    Client.manualDelayOn = Store.get('clientManualDelayOn') === '1';
+    const savedDelayRaw = Store.get('clientManualDelayMs');
+    Client.manualDelayMs = savedDelayRaw !== null ? Math.round(clamp(savedDelayRaw, 0, 500, 0)) : 0;
+    Client.syncManualDelayUi();
+    $('manualDelayToggle').onclick = () => {
+      Client.setManualDelay(!Client.manualDelayOn, Client.manualDelayMs, true);
+      UI.toast(Client.manualDelayOn ? `Manual delay ON (${Client.manualDelayMs} ms).` : 'Manual delay OFF.', Client.manualDelayOn ? 'ok' : '');
+    };
+    $('manualDelaySlider').oninput = e => Client.setManualDelay(true, Number(e.target.value), false);
+    $('manualDelaySlider').onchange = e => Client.setManualDelay(true, Number(e.target.value), true);
+    $('manualDelayVal').ondblclick = () => {
+      Client.setManualDelay(Client.manualDelayOn, 0, true);
+      UI.toast('Manual delay reset to 0 ms.');
+    };
+    $('manualDelayEdit').onclick = () => this.editValue({
+      title: 'Edit manual delay',
+      value: Client.manualDelayMs,
+      min: 0, max: 500, step: 5, defaultValue: 0, unit: 'ms',
+      onApply: val => {
+        Client.setManualDelay(true, val, true);
+        UI.toast(`Manual delay set to ${val} ms.`, 'ok');
+      }
+    });
+
     audio.addEventListener('play', () => Client.syncPlayBtn(true));
     audio.addEventListener('pause', () => Client.syncPlayBtn(false));
 
